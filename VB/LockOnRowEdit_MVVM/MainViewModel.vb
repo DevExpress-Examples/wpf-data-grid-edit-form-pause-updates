@@ -5,7 +5,7 @@ Imports System
 Imports System.Collections.ObjectModel
 Imports System.ComponentModel
 Imports System.Linq
-Imports System.Threading
+Imports System.Windows.Threading
 
 Namespace LockOnRowEdit_MVVM
 
@@ -75,33 +75,44 @@ Namespace LockOnRowEdit_MVVM
 
         Private random As Random
 
-        Private updateTimer As Timer
+        Private updateTimer As DispatcherTimer
 
         Private updatesLocker As Boolean
 
         Public Sub New()
             random = New Random()
             Data = New ObservableCollection(Of DataItem)(Enumerable.Range(0, 20).[Select](Function(i) New DataItem(random, i)))
-            updateTimer = New Timer(AddressOf UpdateRows, Nothing, 0, 1)
+            updateTimer = New DispatcherTimer() With {.Interval = TimeSpan.FromMilliseconds(1)}
+            AddHandler updateTimer.Tick, AddressOf UpdateRows
+            updateTimer.Start()
         End Sub
 
         <Command>
         Public Sub LockUpdates(ByVal args As RowEditStartedArgs)
-            Volatile.Write(updatesLocker, True)
+            CSharpImpl.__Assign(updatesLocker, True)
         End Sub
 
         <Command>
         Public Sub UnlockUpdates(ByVal args As RowEditFinishedArgs)
-            Volatile.Write(updatesLocker, False)
+            CSharpImpl.__Assign(updatesLocker, False)
         End Sub
 
-        Private Sub UpdateRows(ByVal parameter As Object)
-            If Not Volatile.Read(updatesLocker) Then
+        Private Sub UpdateRows(ByVal sender As Object, ByVal e As EventArgs)
+            If Not updatesLocker Then
                 Dim row = Data(random.Next(0, Data.Count))
                 If row.ShouldUpdate Then
                     row.Value = random.Next(1, 100)
                 End If
             End If
         End Sub
+
+        Private Class CSharpImpl
+
+            <Obsolete("Please refactor calling code to use normal Visual Basic assignment")>
+            Shared Function __Assign(Of T)(ByRef target As T, value As T) As T
+                target = value
+                Return value
+            End Function
+        End Class
     End Class
 End Namespace

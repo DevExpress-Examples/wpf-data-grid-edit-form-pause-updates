@@ -3,8 +3,8 @@ Imports DevExpress.Xpf.Grid
 Imports System
 Imports System.Collections.Generic
 Imports System.Linq
-Imports System.Threading
 Imports System.Windows
+Imports System.Windows.Threading
 
 Namespace LockOnRowEdit_CodeBehind
 
@@ -64,7 +64,7 @@ Namespace LockOnRowEdit_CodeBehind
 
         Private data As List(Of DataItem)
 
-        Private updateTimer As Timer
+        Private updateTimer As DispatcherTimer
 
         Private updatesLocker As Boolean
 
@@ -75,24 +75,35 @@ Namespace LockOnRowEdit_CodeBehind
             random = New Random()
             data = New List(Of DataItem)(Enumerable.Range(0, 20).[Select](Function(i) New DataItem(random, i)))
             Me.grid.ItemsSource = data
-            updateTimer = New Timer(AddressOf UpdateRows, Nothing, 0, 1)
+            updateTimer = New DispatcherTimer() With {.Interval = TimeSpan.FromMilliseconds(1)}
+            AddHandler updateTimer.Tick, AddressOf UpdateRows
+            updateTimer.Start()
         End Sub
 
         Private Sub OnRowEditStarted(ByVal sender As Object, ByVal e As RowEditStartedEventArgs)
-            Volatile.Write(updatesLocker, True)
+            CSharpImpl.__Assign(updatesLocker, True)
         End Sub
 
         Private Sub OnRowEditFinished(ByVal sender As Object, ByVal e As RowEditFinishedEventArgs)
-            Volatile.Write(updatesLocker, False)
+            CSharpImpl.__Assign(updatesLocker, False)
         End Sub
 
-        Private Sub UpdateRows(ByVal parameter As Object)
-            If Not Volatile.Read(updatesLocker) Then
+        Private Sub UpdateRows(ByVal sender As Object, ByVal e As EventArgs)
+            If Not updatesLocker Then
                 Dim row = data(random.Next(0, data.Count))
                 If row.ShouldUpdate Then
                     row.Value = random.Next(1, 100)
                 End If
             End If
         End Sub
+
+        Private Class CSharpImpl
+
+            <Obsolete("Please refactor calling code to use normal Visual Basic assignment")>
+            Shared Function __Assign(Of T)(ByRef target As T, value As T) As T
+                target = value
+                Return value
+            End Function
+        End Class
     End Class
 End Namespace
