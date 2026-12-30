@@ -3,8 +3,8 @@ using DevExpress.Xpf.Grid;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace LockOnRowEdit_CodeBehind {
     public class DataItem : BindableBase {
@@ -23,7 +23,7 @@ namespace LockOnRowEdit_CodeBehind {
     public partial class MainWindow : Window {
         List<DataItem> data;
 
-        Timer updateTimer;
+        DispatcherTimer updateTimer;
 
         bool updatesLocker;
 
@@ -33,15 +33,17 @@ namespace LockOnRowEdit_CodeBehind {
             InitializeComponent();
             random = new Random();
             grid.ItemsSource = data = new List<DataItem>(Enumerable.Range(0, 20).Select(i => new DataItem(random, i)));
-            updateTimer = new Timer(UpdateRows, null, 0, 1);
+            updateTimer = new DispatcherTimer() { Interval = TimeSpan.FromMilliseconds(1) };
+            updateTimer.Tick += UpdateRows;
+            updateTimer.Start();
         }
 
-        private void OnRowEditStarted(object sender, RowEditStartedEventArgs e) => Volatile.Write(ref updatesLocker, true);
+        private void OnRowEditStarted(object sender, RowEditStartedEventArgs e) => updatesLocker = true;
 
-        private void OnRowEditFinished(object sender, RowEditFinishedEventArgs e) => Volatile.Write(ref updatesLocker, false);
+        private void OnRowEditFinished(object sender, RowEditFinishedEventArgs e) => updatesLocker = false;
 
-        void UpdateRows(object parameter) {
-            if(!Volatile.Read(ref updatesLocker)) {
+        void UpdateRows(object sender, EventArgs e) {
+            if(!updatesLocker) {
                 var row = data[random.Next(0, data.Count)];
                 if(row.ShouldUpdate) {
                     row.Value = random.Next(1, 100);

@@ -5,7 +5,6 @@ using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
-using System.Threading;
 using System.Windows.Threading;
 
 namespace LockOnRowEdit_MVVM {
@@ -27,24 +26,26 @@ namespace LockOnRowEdit_MVVM {
 
         Random random;
 
-        Timer updateTimer;
+        DispatcherTimer updateTimer;
 
         bool updatesLocker;
 
         public MainViewModel() {
             random = new Random();
             Data = new ObservableCollection<DataItem>(Enumerable.Range(0, 20).Select(i => new DataItem(random, i)));
-            updateTimer = new Timer(UpdateRows, null, 0, 1);
+            updateTimer = new DispatcherTimer() { Interval = TimeSpan.FromMilliseconds(1) };
+            updateTimer.Tick += UpdateRows;
+            updateTimer.Start();
         }
 
         [Command]
-        public void LockUpdates(RowEditStartedArgs args) => Volatile.Write(ref updatesLocker, true);
+        public void LockUpdates(RowEditStartedArgs args) => updatesLocker = true;
 
         [Command]
-        public void UnlockUpdates(RowEditFinishedArgs args) => Volatile.Write(ref updatesLocker, false);
+        public void UnlockUpdates(RowEditFinishedArgs args) => updatesLocker = false;
 
-        void UpdateRows(object parameter) {
-            if(!Volatile.Read(ref updatesLocker)) {
+        void UpdateRows(object sender, EventArgs e) {
+            if(!updatesLocker) {
                 var row = Data[random.Next(0, Data.Count)];
                 if(row.ShouldUpdate) {
                     row.Value = random.Next(1, 100);
